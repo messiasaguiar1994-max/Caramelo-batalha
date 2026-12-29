@@ -47,7 +47,13 @@ const CORES = { Main: 0xc7843f, Main_Light: 0xf3dfb8, Black: 0x3a2618 };
 rua = montaRua(scene);
 const LIM = rua.limites;
 
-new GLTFLoader().load(window.MODELO || 'models/caramelo.glb', (g) => {
+function carregaModelo(ok, erro) {
+  const L = new GLTFLoader();
+  // versão de teste publicada: o modelo vem como texto (base64)
+  if (window.MODELO_B64) fetch(window.MODELO_B64).then(r => r.text()).then(txt => { const bin = atob(txt.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); L.parse(u8.buffer, '', ok, erro); }).catch(erro);
+  else L.load(window.MODELO || 'models/caramelo.glb', ok, undefined, erro);
+}
+carregaModelo((g) => {
   const root = g.scene;
   root.traverse(o => {
     if (o.isMesh) { o.frustumCulled = false; tio.malhas.push(o); for (const m of [].concat(o.material)) { if (CORES[m.name] !== undefined) m.color.setHex(CORES[m.name]); m.metalness = 0; m.roughness = .8; } }
@@ -76,7 +82,7 @@ new GLTFLoader().load(window.MODELO || 'models/caramelo.glb', (g) => {
   pronto = true;
   renderer.compile(scene, camera);
   document.getElementById('carregando').style.display = 'none';
-}, undefined, (e) => { document.getElementById('carregando').textContent = 'Erro ao carregar o Caramelo: ' + (e?.message || e); });
+}, (e) => { document.getElementById('carregando').textContent = 'Erro ao carregar o Caramelo: ' + (e?.message || e); });
 
 function trocar(nome, fade = .35) {
   const novo = tio.acts[nome]; if (!novo) return;
