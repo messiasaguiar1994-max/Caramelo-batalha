@@ -582,7 +582,7 @@ window.__tio = tio; window.__acao = fazAcao; window.__bat = atualizaBatalha; win
 
 // ---------------- música de fundo (parte 2 da trilha), em loop e bem baixinha: ~30% do volume da voz
 // (a voz sai com ganho e compressor; a música já vem alta, então 0.3 no elemento fica perto de 30% da fala)
-const MUSICA_VOL = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.3')));
+const MUSICA_VOL = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0')));
 const musica = { el: null, v: 0, tocando: false };
 setInterval(() => {
   if (MUSICA_VOL <= 0 || window.DEMO) return; // no teste fica sem música

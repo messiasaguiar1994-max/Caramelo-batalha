@@ -258,7 +258,16 @@ async function respostaIA(it) {
   const nome = limpaNome(it.nome);
   if (it.tipo === 'monologo') return it.texto; // frase pronta: não gasta crédito
   if (it.tipo === 'batalha') return (it.sub !== 'boxe' && await chamaIA(pedidoBatalha(it.sub), 120)) || batalhaPronta(it.sub);
-  if (it.tipo === 'chegada') return (await chamaIA(`${nome} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só, e diga que está esperando um oponente pra batalha de live.`, 70)) || sorteia([`Au au! Chegou o ${nome}! Chega mais, que a calçada é de todo mundo.`, `Bem-vindo, ${nome}! Senta aí no meio-fio, que é de graça.`, `Olha o ${nome} aí! Fica à vontade, só não pisa no meu osso.`]);
+  if (it.tipo === 'chegada') {
+    const nomes = (it.nomes && it.nomes.length ? it.nomes : [it.nome]).map(limpaNome).filter(Boolean);
+    const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0];
+    const pede = nomes.length > 1
+      ? `${lista} acabaram de entrar na live. Dê boas-vindas curtinha e engraçada chamando CADA UM pelo nome (todos os nomes, nessa ordem), numa ou duas frases, e diga que está esperando um oponente pra batalha de live.`
+      : `${lista} acabou de entrar na live. Dê boas-vindas curtinha e engraçada chamando pelo nome, numa frase só, e diga que está esperando um oponente pra batalha de live.`;
+    return (await chamaIA(pede, nomes.length > 1 ? 90 : 70)) || (nomes.length > 1
+      ? sorteia([`Au au! Chegou ${lista}! Chega mais, turma, que a calçada é de todo mundo.`, `Olha só quem chegou: ${lista}! Senta aí no meio-fio, que já já tem batalha.`])
+      : sorteia([`Au au! Chegou o ${lista}! Chega mais, que a calçada é de todo mundo.`, `Bem-vindo, ${lista}! Senta aí no meio-fio, que é de graça.`, `Olha o ${lista} aí! Fica à vontade, só não pisa no meu osso.`]));
+  }
   // comentário
   let pedido = `Comentário de ${nome}: "${it.texto}"\n(IMPORTANTE: o comentário NÃO aparece na tela, só a sua voz. Então COMECE chamando a pessoa pelo nome (${nome}) e responda de um jeito que quem só ouve entenda do que ela falou, retomando o assunto em poucas palavras. Ex.: comentário "oi caramelo" → "Oi, ${nome}! Au au! Chega mais na calçada, você é do meu time, né?")`;
   if (it.danca) pedido += ' (Agora você VAI levantar e dançar para essa pessoa: responda topando, numa frase só, e diga que é especialmente pra ela.)';
@@ -284,7 +293,7 @@ function frasePronta(nome, texto) {
 }
 
 // ---------------- fila de falas
-const sessao = { verbos: [], totalPorPessoa: new Map(), prioridade: new Map(), seguidasPrior: 0, respondidos: new Map(), aberturas: [], presentes: [], angulos: [], ultimaAcao: 0, ultimaDanca: 0, ultimaDancaSozinho: Date.now(), voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: 0 };
+const sessao = { boasVindas: new Map(), verbos: [], totalPorPessoa: new Map(), prioridade: new Map(), seguidasPrior: 0, respondidos: new Map(), aberturas: [], presentes: [], angulos: [], ultimaAcao: 0, ultimaDanca: 0, ultimaDancaSozinho: Date.now(), voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: 0 };
 function enfileira(item) {
   sessao.fila.push(item);
   // ordem: batalha, presentes (do mais caro ao mais barato), comentários de quem mandou agrado, o resto (só os 8 mais novos)
@@ -639,10 +648,16 @@ async function conectar(usuario) {
   live.on(WebcastEvent.FOLLOW, (d) => { if (live !== esta || repetido(d, 'follow')) return; const nome = nomeDe(d); if (nome) io.emit('seguiu', { nome, foto: foto(d.user) }); });
   live.on(WebcastEvent.MEMBER, (d) => {
     if (live !== esta || bat.ativa) return; // na batalha não dá boas-vindas (tem coisa demais acontecendo)
-    if (Date.now() - sessao.ultimaChegada < 60000 || sessao.fila.length) return;
     const nome = nomeDe(d); if (!nome) return;
+    // perfil novo: dá boas-vindas pra todo mundo que entra (cada pessoa no máximo uma vez a cada 20 min)
+    if (Date.now() - (sessao.boasVindas.get(nome) || 0) < 20 * 60e3) return;
+    sessao.boasVindas.set(nome, Date.now());
+    // se já tem boas-vindas esperando na fila, junta os nomes numa fala só (até 4 por vez)
+    const esperando = sessao.fila.find(i => i.tipo === 'chegada' && (i.nomes || []).length < 4);
+    if (esperando) { esperando.nomes.push(nome); return; }
+    if (sessao.fila.filter(i => i.tipo === 'chegada').length >= 2) return; // muita gente de uma vez: não atrasa o resto
     sessao.ultimaChegada = Date.now();
-    enfileira({ tipo: 'chegada', nome, foto: foto(d.user), texto: '' });
+    enfileira({ tipo: 'chegada', nome, nomes: [nome], foto: foto(d.user), texto: '' });
   });
   // BATALHA
   live.on(WebcastEvent.LINK_MIC_BATTLE, (d) => { if (live !== esta) return; try { eventoBatalha(d); } catch (e) { console.log('Erro lendo a batalha:', e.message); } });
