@@ -447,7 +447,7 @@ async function tocarProxima() {
     balao.classList.toggle('vip', !!f.vip);
     balao.style.display = 'flex'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra');
   }
-  legenda(f.tipo === 'batalha' || f.tipo === 'monologo' || f.tipo === 'comentario' ? f.resposta : '');
+  // sem legenda: o usuário pediu pra não mostrar o texto do que o Caramelo fala (só a voz)
   bResp.textContent = '';
   somDaFala = temVoz;
   // movimento: na peruca, ele fala depois de vestido; nos outros, fala já levantando
